@@ -307,9 +307,9 @@ export default function AINotes() {
         const opt = {
             margin: 1,
             filename: `${title || 'Lecture_Notes'}.pdf`,
-            image: { type: 'jpeg', quality: 0.98 },
+            image: { type: 'jpeg' as const, quality: 0.98 },
             html2canvas: { scale: 2 },
-            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+            jsPDF: { unit: 'in' as const, format: 'letter', orientation: 'portrait' as const }
         };
 
         html2pdf().from(tempDiv).set(opt).save();
@@ -427,8 +427,8 @@ export default function AINotes() {
                                     className="p-4 rounded-xl border border-[#2A2E39] bg-[#1A1D24] hover:bg-[#20242D] transition-colors flex flex-col items-center gap-3"
                                 >
                                     <FileAudio className="w-6 h-6 text-indigo-400" />
-                                    <span className="font-medium">Upload Audio</span>
-                                    <span className="text-xs text-gray-500">MP3, M4A, WAV</span>
+                                    <span className="font-medium">Upload Audio/Video</span>
+                                    <span className="text-xs text-gray-500">MP3, M4A, WAV, MP4</span>
                                 </button>
                                 <button
                                     onClick={startRecording}
@@ -540,7 +540,7 @@ export default function AINotes() {
                             {/* Upload Button */}
                             <input
                                 type="file"
-                                accept="audio/*"
+                                accept="audio/*,video/mp4,.mp4"
                                 className="hidden"
                                 ref={fileInputRef}
                                 onChange={handleFileChange}

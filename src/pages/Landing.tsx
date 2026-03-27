@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Button } from '../components/ui/button'
 // import { Input } from '../components/ui/input' // For search input
 import { motion } from 'framer-motion'
-import { Search, Upload, ChevronDown, Home, LayoutDashboard, User, LogOut, LogIn } from 'lucide-react'
+import { Search, Upload, ChevronDown, Home, LayoutDashboard, User, LogOut, LogIn, Bot } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Material } from '../types'
@@ -21,10 +21,12 @@ export default function LandingPage() {
     const navItems = user ? [
         { href: '/', label: 'Home', icon: Home },
         { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { href: '/ainotes', label: 'AI Notes', icon: Bot },
         { href: '/upload', label: 'Upload', icon: Upload },
         { href: '/profile', label: 'Profile', icon: User },
     ] : [
         { href: '/', label: 'Home', icon: Home },
+        { href: '/ainotes', label: 'AI Notes', icon: Bot },
         { href: '/upload', label: 'Upload', icon: Upload },
     ]
 

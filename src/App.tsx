@@ -3,7 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import ProtectedLayout from './components/ProtectedLayout'
 import LandingPage from './pages/Landing'
 import AuthPage from './pages/Auth'
-
+import AINotes from './pages/AINotes'
 import Dashboard from './pages/Dashboard'
 import Upload from './pages/Upload'
 import Profile from './pages/Profile'
@@ -31,6 +31,7 @@ function App() {
                     </Route>
 
                     <Route path="/material/:id" element={<ViewMaterial />} />
+                    <Route path="/ainotes" element={<ProtectedRoute><AINotes /></ProtectedRoute>} />
 
                     <Route path="*" element={<Navigate to="/" />} />
                 </Routes>

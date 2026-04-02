@@ -1,120 +1,89 @@
-# NotesPathv 📚✨
+# AI NOTES GENERATOR
+**Lecture to Notes AI**
 
-Welcome to **NotesPathv**! A smart, modern repository for engineering notes where students can share, discover, and learn with peers from their college. It goes beyond file sharing by offering **AI-powered Lecture Note generation** using Groq's high-speed Whisper and LLaMA 3 models.
+Welcome to **Notes Pathv**, an AI-powered educational application built with Streamlit! This application allows you to upload recorded lectures (or record them live) and instantly generates highly structured, premium lecture notes, saving you hours of manual transcription and formatting. It also acts as an educational chatbot, allowing you to ask questions with or without a lecture's context.
 
----
-
-## 🚀 Features
-
-- **Beautiful Landing & Dashboard:** A modern, glassmorphism-inspired UI with smooth animations (Framer Motion).
-- **Authentication:** Secure sign-up, sign-in, and session management using **Supabase Auth**.
-- **Discover & Filter:** Powerful search and filter functions allowing students to find notes by Branch, Module, or Semester.
-- **Upload Materials:** Upload engineering PDFs, Docs, and notes instantly to Supabase Storage.
-- **AI Notes Generator (Lecture → Notes AI):**
-  - **Live Recording:** Record ambient lectures directly from your microphone.
-  - **Audio Uploads:** Upload pre-recorded lectures (MP3, WAV, M4A).
-  - **Auto-Transcription:** Blazing fast transcription using Groq's `whisper-large-v3`.
-  - **Smart Summarization:** Automatic, beautifully formatted structural notes via `llama-3.1-8b-instant`.
-  - **Chat with Context:** Ask follow-up questions to your AI study assistant about the generated content.
-  - **Export to PDF:** Download AI-generated notes with the click of a button.
+The UI is meticulously designed with a premium, Gemini-inspired aesthetic for a highly responsive and modern feel.
 
 ---
 
-## 🛠 Tech Stack
+## Key Features
 
-### Frontend Architecture
-- **Framework:** [React 18](https://react.dev/) + [Vite](https://vitejs.dev/)
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/)
-- **UI Components:** [shadcn/ui](https://ui.shadcn.com/) (accessible, customizable components)
-- **Animations:** [framer-motion](https://www.framer.com/motion/)
-- **Icons:** [lucide-react](https://lucide.dev/)
-
-### Backend Architecture
-- **Database & Auth & Storage:** [Supabase](https://supabase.com/)
-- **Machine Learning API:** [FastAPI](https://fastapi.tiangolo.com/) (Python)
-- **AI Inference:** [Groq API](https://groq.com/) (Fastest open-source model inference)
-  - *Audio Transcription:* Whisper Large V3
-  - *LLM / Generation:* LLaMA 3 & LLaMA 3.3
-
----
-
-## ⚙️ Getting Started
-
-### Prerequisites
-- [Node.js](https://nodejs.org/) (v18+ recommended)
-- [Python](https://www.python.org/) 3.10+
-- A [Supabase](https://supabase.com/) Project account
-- A [GroqCloud](https://console.groq.com/) API account
+- **Multi-Format Uploads**: Support for `mp3`, `m4a`, `wav`, `mp4`, and `webm` files.
+- **Live Recording**: Record lectures directly from your browser's microphone.
+- **Lightning Fast Transcription**: Powered by Groq's high-speed Whisper (`whisper-large-v3`) API for accurate audio-to-text conversion.
+- **Structured Note Generation**: Automatically summarizes your transcript into detailed structured notes using Groq's `llama-3.1-8b-instant`. Notes include:
+  - Lecture Titles
+  - Key Topics
+  - Important Definitions
+  - Detailed Bullet Points
+  - Summary
+  - Possible Exam Questions
+- **Context-Aware Chat**: Ask specific questions regarding a past lecture, or interact with a general AI Study Assistant. Powered by `llama-3.3-70b-versatile`.
+- **Lecture History**: Seamlessly access all previously saved lectures and their generated notes through the sidebar.
 
 ---
 
-### 1. Supabase Setup
+## Getting Started
 
-1. Create a new project on your [Supabase Dashboard](https://supabase.com/dashboard/).
-2. Navigate to the **SQL Editor**, and execute the `SCHEMA.sql` file (and `UPDATE_SCHEMA.sql` if applicable) to provision your tables and security policies.
-3. Ensure you have created a storage bucket named `materials` in your Supabase Storage dashboard. (Mark it as public if required by your RLS policies).
-4. Go to **Project Settings > API** and copy the `Project URL` and `anon` public key to input into your `.env` file.
+Follow these steps to run the application locally.
 
----
+### 1. Prerequisites
+Ensure you have Python 3.8+ installed on your machine. You will also need a Groq API key to power the AI models.
 
-### 2. Environment Variables
+### 2. Installation Setup
+Clone or download the repository, then navigate to your project directory:
 
-Create a file named `.env` in your root directory based on the `.env.example` layout (or just copy-paste the snippet below and replace with your keys):
+```bash
+cd /path/to/mega_project
+```
+
+Install the required Python dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Environment Variables
+Create a `.env` file in the root of your project directory (or copy the provided `.env.example` file) and add your Groq API key:
 
 ```env
-# Frontend Constants (Supabase)
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-
-# Backend Constants (AI)
-GROQ_API_KEY=your_groq_api_key
+GROQ_API_KEY=your_groq_api_key_here
 ```
+*(You can obtain an API key by signing up on the [Groq Console](https://console.groq.com/keys))*
 
----
+### 4. Run the App
+Start the Streamlit development server:
 
-### 3. Installation & Running Locally
-
-#### Frontend (React / Vite)
-Open your terminal inside the root project directory:
 ```bash
-# 1. Install dependencies
-npm install
-
-# 2. Start the development server
-npm run dev
+streamlit run app.py
 ```
-Your frontend should now be running at [http://localhost:5173](http://localhost:5173).
-
-#### Backend (Python / FastAPI)
-Open a separate terminal window and navigate to the `backend` folder:
-```bash
-# 1. Change to backend directory
-cd backend
-
-# 2. Create a virtual environment (optional but recommended)
-python -m venv venv
-
-# 3. Activate the virtual environment
-# Windows:
-venv\Scripts\activate
-# Mac/Linux:
-source venv/bin/activate
-
-# 4. Install requirements
-pip install -r requirements.txt
-
-# 5. Start the FastAPI server
-uvicorn main:app --reload --port 8000
-```
-Your FastAPI backend should now be listening at `http://localhost:8000`. Test it by hitting `http://localhost:8000/docs` to see the generated Swagger UI setup.
+Your browser should automatically open the app at `http://localhost:8501`.
 
 ---
 
-## 🤝 Contributing
-Contributions are always welcome! Feel free to file issues or open pull requests to help improve NotesPathv.
+## 🛠️ Technology Stack
 
-## 📝 License
-This project is licensed under the MIT License. See the `LICENSE` file for details.
+- **Frontend/Backend**: [Streamlit](https://streamlit.io/) (requires `>=1.38.0` for local mic feature)
+- **AI Backend / Inference**: [Groq API](https://groq.com/)
+- **Transcription Model**: `whisper-large-v3`
+- **Text & Chat Models**: `llama-3.1-8b-instant` and `llama-3.3-70b-versatile`
 
 ---
-> Made with ❤️ by **Anish Landage** 
+
+## Repository Structure
+
+```
+├── app.py                  # Main application flow, UI styling, and AI integration
+├── history.json            # Automatically generated file saving your lecture histories
+├── temp_audio/             # Auto-generated directory for audio processing 
+├── requirements.txt        # Required python packages
+├── .env.example            # Environment variables example template
+└── README.md               # Project documentation (You are here!)
+```
+
+---
+
+## Usage Tips
+- **Navigating History**: Your transcribed lectures dynamically populate the Sidebar for quick retrieval.
+- **Clearing Context**: To start a general-purpose chat not bound to recent lecture notes, simply click the "⊕ New Lecture Notes" button in the Sidebar.

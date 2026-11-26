@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-app = FastAPI(title="AI Notes Generator Backend")
+
 
 app.add_middleware(
     CORSMiddleware,

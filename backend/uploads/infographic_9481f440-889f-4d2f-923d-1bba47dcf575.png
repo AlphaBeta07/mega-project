@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#311042"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.03"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect x="60" y="60" width="904" height="904" rx="24" fill="none" stroke="#6366f1" stroke-width="3" stroke-dasharray="10 5"/>
+  <text x="512" y="140" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="38" font-weight="bold" text-anchor="middle">StudySnap AI - Visual Infographic</text>
+  <text x="512" y="190" fill="#a5b4fc" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">Style: Bento Grid | Detail: Standard</text>
+  
+  <rect x="100" y="240" width="380" height="280" rx="16" fill="url(#card)" stroke="#4f46e5" stroke-width="1.5"/>
+  <text x="130" y="290" fill="#818cf8" font-family="sans-serif" font-size="22" font-weight="bold">Core Concepts</text>
+  <text x="130" y="340" fill="#e2e8f0" font-family="sans-serif" font-size="16">• Key Topics &amp; Definitions</text>
+  <text x="130" y="380" fill="#e2e8f0" font-family="sans-serif" font-size="16">• Important Formulas &amp; Data</text>
+  <text x="130" y="420" fill="#e2e8f0" font-family="sans-serif" font-size="16">• Analytical Frameworks</text>
+
+  <rect x="520" y="240" width="400" height="280" rx="16" fill="url(#card)" stroke="#ec4899" stroke-width="1.5"/>
+  <text x="550" y="290" fill="#f472b6" font-family="sans-serif" font-size="22" font-weight="bold">Visual Breakdown</text>
+  <circle cx="620" cy="380" r="50" fill="#818cf8" opacity="0.3"/>
+  <circle cx="730" cy="380" r="50" fill="#ec4899" opacity="0.3"/>
+  <circle cx="840" cy="380" r="50" fill="#06b6d4" opacity="0.3"/>
+
+  <rect x="100" y="560" width="820" height="340" rx="16" fill="url(#card)" stroke="#06b6d4" stroke-width="1.5"/>
+  <text x="130" y="610" fill="#22d3ee" font-family="sans-serif" font-size="22" font-weight="bold">Summary Notes &amp; Action Plan</text>
+  <text x="130" y="660" fill="#cbd5e1" font-family="sans-serif" font-size="16">Infographic poster summarizing key study notes in Bento Grid design...</text>
+</svg>

@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import AddSourceModal from './AddSourceModal';
-import AudioOverviewModal from './AudioOverviewModal';
 
 import InfographicModal from './InfographicModal';
 import MindMapModal from './MindMapModal';
@@ -14,7 +13,6 @@ import UserProfileModal from './components/UserProfileModal';
 import BottomNav from './components/BottomNav';
 import InteractiveParticleBackground from './components/InteractiveParticleBackground';
 import { QuizPage } from './components/QuizPage';
-import { AudioOverviewPage } from './components/AudioOverviewPage';
 import { MindMapPage } from './components/MindMapPage';
 import { FlashcardsPage } from './components/FlashcardsPage';
 import { ReportsPage } from './components/ReportsPage';
@@ -29,18 +27,20 @@ import {
 } from './config/features';
 import {
   Search, Plus, X, ArrowLeft,
-  ChevronDown, FileText, FileAudio, Network,
+  ChevronDown, FileText, Network,
   BrainCircuit, MessageSquare, Sparkles,
   ArrowRight, MoreVertical, PanelLeft, PanelRight,
   PenLine, Loader2, Globe, TrendingUp, Headphones,
   ChevronRight, Maximize2, Trash2, Undo2, Redo2, Bold, Italic, Link, Code, Image, MoreHorizontal, FilePlus2,
-  Check, Cloud, CheckCircle, AlertCircle, Edit3
+  Check, Cloud, CheckCircle, AlertCircle, Edit3, Download
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { isSupabaseConfigured, supabase, getCurrentSession, signOutUser, createNotebookInSupabase } from './config/supabase';
 import { aiFetch } from './config/api';
 import { useTheme } from './context/ThemeContext';
+import { preprocessMarkdown } from './utils/markdown';
+import { exportChatToPdf } from './utils/chatPdfExport';
 import './index.css';
 
 export interface ChatMessage {
@@ -57,48 +57,8 @@ export interface SendMessageOptions {
   feature?: string;
 }
 
-/**
- * Normalizes malformed markdown from local LLMs/SLMs:
- * - Fixes enclosing title tags: '#Title## Understanding...' -> '# Understanding...'
- * - Fixes enclosing header tags: '##KeyPoints##' -> '## Key Points'
- * - Fixes missing space after hashes: '##KeyPoints' -> '## Key Points'
- * - Converts bullet characters (•, ●) to markdown lists ('- ')
- */
-export function preprocessMarkdown(text: string): string {
-  if (!text) return "";
-
-  return text
-    // 1. Fix enclosing title tags with title text on the same line:
-    .replace(/^#{1,6}\s*Title\s*#{1,6}\s*:?\s*(.+)$/gim, '# $1')
-    .replace(/^#{1,6}\s*Title\s*:\s*(.+)$/gim, '# $1')
-
-    // 2. Fix enclosing tags alone on a line:
-    .replace(/^(#{1,6})\s*([A-Za-z0-9_ ]+?)\s*#{1,6}\s*$/gm, (_, hashes, heading) => {
-      const formatted = heading.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
-      return `${hashes} ${formatted}`;
-    })
-
-    // 3. Fix general enclosing tags with non-empty text after trailing hashes:
-    .replace(/^(#{1,6})\s*([A-Za-z0-9_ ]+?)\s*#{1,6}\s*:?\s*([^#\s].*)$/gm, (_, hashes, heading, rest) => {
-      const formatted = heading.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
-      return `${hashes} ${formatted}: ${rest}`;
-    })
-
-    // 4. Fix missing space after hashes at start of line:
-    .replace(/^(#{1,6})([A-Za-z0-9])/gm, '$1 $2')
-
-    // 5. Split CamelCase in standalone headings:
-    .replace(/^(#{1,6}\s+)([A-Za-z]+)$/gm, (_, prefix, word) => {
-      const splitWord = word.replace(/([a-z])([A-Z])/g, '$1 $2');
-      return `${prefix}${splitWord}`;
-    })
-
-    // 6. Convert bullet characters like • or ● to markdown list syntax "- "
-    .replace(/^[•●]\s+/gm, '- ');
-}
-
 // Resolve initial tab from URL query params
-function getInitialTab(): 'home' | '' | 'chat' | 'infographic' | 'quiz' | 'audio' | 'mindmap' | 'reports' | 'flashcards' {
+function getInitialTab(): 'home' | '' | 'chat' | 'infographic' | 'quiz' | 'mindmap' | 'reports' | 'flashcards' {
   if (typeof window !== 'undefined') {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -106,7 +66,7 @@ function getInitialTab(): 'home' | '' | 'chat' | 'infographic' | 'quiz' | 'audio
       if (tabParam === 'chat' || tabParam === 'workspace' || tabParam === '') {
         return '';
       }
-      if (tabParam && ['home', 'quiz', 'audio', 'mindmap', 'flashcards', 'reports', 'infographic'].includes(tabParam)) {
+      if (tabParam && ['home', 'quiz', 'mindmap', 'flashcards', 'reports', 'infographic'].includes(tabParam)) {
         return tabParam as any;
       }
     } catch {
@@ -118,7 +78,7 @@ function getInitialTab(): 'home' | '' | 'chat' | 'infographic' | 'quiz' | 'audio
 
 function App() {
   const { setUserContext, setTheme, themeId } = useTheme();
-  const [activeTab, setActiveTab] = useState<'home' | '' | 'chat' | 'infographic' | 'quiz' | 'audio' | 'mindmap' | 'reports' | 'flashcards'>(getInitialTab);
+  const [activeTab, setActiveTab] = useState<'home' | '' | 'chat' | 'infographic' | 'quiz' | 'mindmap' | 'reports' | 'flashcards'>(getInitialTab);
   const isChatWorkspace = activeTab === '' || activeTab === 'chat';
 
   // Synchronize activeTab with URL search params and history
@@ -152,7 +112,7 @@ function App() {
         const tabParam = params.get('tab');
         if (tabParam === 'chat' || tabParam === 'workspace' || tabParam === '') {
           setActiveTab('');
-        } else if (tabParam && ['home', 'quiz', 'audio', 'mindmap', 'flashcards', 'reports', 'infographic'].includes(tabParam)) {
+        } else if (tabParam && ['home', 'quiz', 'mindmap', 'flashcards', 'reports', 'infographic'].includes(tabParam)) {
           setActiveTab(tabParam as any);
         } else {
           setActiveTab('home');
@@ -212,7 +172,6 @@ function App() {
   }, [messages, isChatting]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
   const [isNoteMode, setIsNoteMode] = useState(false);
   const [noteTitle, setNoteTitle] = useState('Untitled notebook');
   const [noteContent, setNoteContent] = useState('');
@@ -228,8 +187,6 @@ function App() {
       setIsRightSidebarOpen(true);
     }
   };
-  const [audioOverviewUrl, setAudioOverviewUrl] = useState<string | null>(null);
-  const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
   const [infographicMarkdown, setInfographicMarkdown] = useState<string | null>(null);
   const [infographicData, setInfographicData] = useState<any>(null);
   const [isGeneratingInfographic, setIsGeneratingInfographic] = useState(false);
@@ -239,8 +196,56 @@ function App() {
   const [isGeneratingMindMap, setIsGeneratingMindMap] = useState(false);
   const [isMoreOptionsOpen, setIsMoreOptionsOpen] = useState(false);
   const [shareToast, setShareToast] = useState(false);
+  const [reportToast, setReportToast] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
+  const reportToastTimerRef = useRef<number | null>(null);
   const moreOptionsRef = useRef<HTMLDivElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+
+  const showReportToast = useCallback((message: string, type: 'success' | 'info' | 'error') => {
+    if (reportToastTimerRef.current) {
+      window.clearTimeout(reportToastTimerRef.current);
+    }
+    setReportToast({ message, type });
+    reportToastTimerRef.current = window.setTimeout(() => {
+      setReportToast(null);
+      reportToastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (reportToastTimerRef.current) {
+        window.clearTimeout(reportToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleDownloadChatReport = () => {
+    if (messages.length === 0) {
+      showReportToast('Start a chat first to export a PDF report.', 'info');
+      return;
+    }
+
+    try {
+      const activeSessionTitle = currentSessionId
+        ? sessions.find((s) => s.id === currentSessionId)?.title
+        : undefined;
+      const selectedSources = sources.filter((s) => selectedSourceIds.has(s.id));
+
+      const { filename } = exportChatToPdf({
+        messages,
+        notebookTitle: noteTitle,
+        sessionTitle: activeSessionTitle,
+        sources: selectedSources.length > 0 ? selectedSources : sources,
+        authorName: currentUser?.full_name || currentUser?.name,
+      });
+
+      showReportToast(`Downloaded ${filename}`, 'success');
+    } catch (err) {
+      console.error('Failed to export chat PDF:', err);
+      showReportToast('Failed to generate chat PDF report.', 'error');
+    }
+  };
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -537,6 +542,23 @@ function App() {
     setActiveTab('home');
   };
 
+  const handleAccountDeleted = () => {
+    setIsLoggedIn(false);
+    setCurrentUser(null);
+    setActiveNotebook(null);
+    setSources([]);
+    setSelectedSourceIds(new Set());
+    setMessages([]);
+    setSessions([]);
+    setCurrentSessionId(null);
+    setNoteTitle('Untitled notebook');
+    setNoteContent('');
+    setIsNoteMode(false);
+    setIsProfileModalOpen(false);
+    setActiveTab('home');
+    showReportToast('Your account and saved data have been deleted.', 'info');
+  };
+
   const fetchSources = async () => {
     try {
       const res = await fetch(`${backendUrl}/api/sources`);
@@ -679,32 +701,6 @@ function App() {
     }
   };
 
-  const handleGenerateAudioOverview = async () => {
-    setIsGeneratingAudio(true);
-    setAudioOverviewUrl(null);
-    try {
-      const res = await fetch(`${backendUrl}/api/audio-overview`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          selected_source_ids: Array.from(selectedSourceIds),
-          response_language: "English"
-        }),
-      });
-      const data = await res.json();
-      if (data.success && data.audio_url) {
-        setAudioOverviewUrl(data.audio_url);
-      }
-    } catch (err) {
-      console.error("Failed to generate audio overview", err);
-      alert("Failed to generate audio overview.");
-    } finally {
-      setIsGeneratingAudio(false);
-    }
-  };
-
-
-
   const handleGenerateInfographic = async (style: string, detailLevel: string, customPrompt: string) => {
     setIsGeneratingInfographic(true);
     setInfographicMarkdown(null);
@@ -796,14 +792,16 @@ function App() {
       >
         {activeTab === 'quiz' ? (
           <QuizPage backendUrl={backendUrl} selectedSourceIds={selectedSourceIds} responseLanguage="English" onBack={() => setActiveTab('')} />
-        ) : activeTab === 'audio' ? (
-          <AudioOverviewPage backendUrl={backendUrl} selectedSourceIds={selectedSourceIds} responseLanguage="English" onBack={() => setActiveTab('')} />
         ) : activeTab === 'mindmap' ? (
           <MindMapPage backendUrl={backendUrl} selectedSourceIds={selectedSourceIds} responseLanguage="English" onBack={() => setActiveTab('')} onNodeClick={handleNodeClick} />
         ) : activeTab === 'flashcards' ? (
           <FlashcardsPage backendUrl={backendUrl} selectedSourceIds={selectedSourceIds} responseLanguage="English" onBack={() => setActiveTab('')} />
         ) : activeTab === 'reports' ? (
-          <ReportsPage onBack={() => setActiveTab('')} />
+          <ReportsPage
+            onBack={() => setActiveTab('')}
+            onDownloadChatPdf={handleDownloadChatReport}
+            chatMessageCount={messages.length}
+          />
         ) : activeTab === 'home' ? (
           !isLoggedIn ? (
             <LandingPage
@@ -1083,18 +1081,19 @@ function App() {
                       <TrendingUp size={18} style={{ color: 'var(--card-pyq-accent, #F59E0B)' }} />
                       <Plus size={10} strokeWidth={3} style={{ position: 'absolute', bottom: 4, right: 4, color: 'var(--text-muted)' }} />
                     </button>
-                    <button className="mini-rail-btn" onClick={() => { setActiveTab('audio'); }} title="Audio Overview">
-                      <FileAudio size={18} style={{ color: 'var(--card-audio-accent, #3B82F6)' }} />
-                      <Plus size={10} strokeWidth={3} style={{ position: 'absolute', bottom: 4, right: 4, color: 'var(--text-muted)' }} />
-                    </button>
                     <button className="mini-rail-btn" onClick={() => { setIsRightSidebarOpen(true); handleAction('audionotes'); }} title="Audio to Notes">
                       <Headphones size={18} style={{ color: 'var(--card-audionotes-accent, #A855F7)' }} />
                       <Plus size={10} strokeWidth={3} style={{ position: 'absolute', bottom: 4, right: 4, color: 'var(--text-muted)' }} />
                     </button>
 
-                    <button className="mini-rail-btn" onClick={() => { setActiveTab('reports'); }} title="Reports">
+                    <button
+                      className="mini-rail-btn"
+                      onClick={handleDownloadChatReport}
+                      title="Download Chat Report (PDF)"
+                      aria-label="Download Chat Report PDF"
+                    >
                       <FileText size={18} style={{ color: 'var(--card-reports-accent, #EAB308)' }} />
-                      <Plus size={10} strokeWidth={3} style={{ position: 'absolute', bottom: 4, right: 4, color: 'var(--text-muted)' }} />
+                      <Download size={10} strokeWidth={2.5} style={{ position: 'absolute', bottom: 4, right: 4, color: 'var(--text-muted)' }} />
                     </button>
                     <button className="mini-rail-btn" onClick={() => { setActiveTab('flashcards'); }} title="Flashcards">
                       <BrainCircuit size={18} style={{ color: 'var(--card-flashcards-accent, #F43F5E)' }} />
@@ -1221,13 +1220,6 @@ function App() {
                             </div>
                             <ChevronDown size={16} className="-card-arrow" style={{ transform: 'rotate(-90deg)' }} />
                           </div>
-                          <div className="-card card-audio" onClick={() => setActiveTab('audio')} style={{ cursor: 'pointer' }}>
-                            <div className="-card-left">
-                              <FileAudio size={18} className="-card-icon" />
-                              <span className="-card-title">Audio Overview</span>
-                            </div>
-                            <ChevronDown size={16} className="-card-arrow" style={{ transform: 'rotate(-90deg)' }} />
-                          </div>
 
                           <div className="-card card-mindmap" onClick={() => setActiveTab('mindmap')} style={{ cursor: 'pointer' }}>
                             <div className="-card-left">
@@ -1236,12 +1228,25 @@ function App() {
                             </div>
                             <ChevronDown size={16} className="-card-arrow" style={{ transform: 'rotate(-90deg)' }} />
                           </div>
-                          <div className="-card card-reports" onClick={() => setActiveTab('reports')} style={{ cursor: 'pointer' }}>
+                          <div
+                            className="-card card-reports"
+                            onClick={handleDownloadChatReport}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleDownloadChatReport();
+                              }
+                            }}
+                            title="Download current chat as PDF report"
+                            style={{ cursor: 'pointer' }}
+                          >
                             <div className="-card-left">
                               <FileText size={18} className="-card-icon" />
                               <span className="-card-title">Reports</span>
                             </div>
-                            <ChevronDown size={16} className="-card-arrow" style={{ transform: 'rotate(-90deg)' }} />
+                            <Download size={16} className="-card-arrow" />
                           </div>
                           <div className="-card card-flashcards" onClick={() => setActiveTab('flashcards')} style={{ cursor: 'pointer' }}>
                             <div className="-card-left">
@@ -1291,19 +1296,6 @@ function App() {
                           </div>
                         )}
 
-                        {isGeneratingAudio && (
-                          <div style={{ padding: '16px', background: 'var(--bg-button)', borderRadius: '12px', marginTop: '16px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--accent-color)' }}>
-                            <Loader2 size={20} className="animate-spin" />
-                            <span style={{ fontSize: '14px', fontWeight: 500 }}>Generating Podcast...</span>
-                          </div>
-                        )}
-                        {audioOverviewUrl && !isGeneratingAudio && (
-                          <div style={{ padding: '16px', background: 'var(--bg-button)', borderRadius: '12px', marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>Your Audio Overview is Ready!</span>
-                            <audio controls src={audioOverviewUrl} style={{ width: '100%', height: '40px', outline: 'none' }} />
-                          </div>
-                        )}
-
                         {isGeneratingInfographic && (
                           <div style={{ padding: '16px', background: 'var(--bg-button)', borderRadius: '12px', marginTop: '16px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--accent-color)' }}>
                             <Loader2 size={20} className="animate-spin" />
@@ -1347,12 +1339,12 @@ function App() {
 
 
 
-                        {!isGeneratingAudio && !audioOverviewUrl && !isGeneratingInfographic && !infographicMarkdown && !infographicData && !isGeneratingMindMap && !mindMapData && (
+                        {!isGeneratingInfographic && !infographicMarkdown && !infographicData && !isGeneratingMindMap && !mindMapData && (
                           <div className="-empty">
                             <PenLine size={24} />
                             <div>
                               <div style={{ fontWeight: 500, color: 'var(--text-primary)', marginBottom: 4 }}> output will be saved here.</div>
-                              <div style={{ fontSize: 13 }}>After adding sources, you can create an Audio Overview, Study Guide, Briefing Doc, and more!</div>
+                              <div style={{ fontSize: 13 }}>After adding sources, you can create a Study Guide, Mind Map, Flashcards, Quiz, Reports, and more!</div>
                             </div>
                           </div>
                         )}
@@ -1637,14 +1629,6 @@ function App() {
         backendUrl={backendUrl}
       />
 
-      <AudioOverviewModal
-        isOpen={isAudioModalOpen}
-        onClose={() => setIsAudioModalOpen(false)}
-        onGenerate={() => {
-          handleGenerateAudioOverview();
-        }}
-      />
-
       <InfographicModal
         isOpen={isInfographicModalOpen}
         onClose={() => setIsInfographicModalOpen(false)}
@@ -1689,7 +1673,31 @@ function App() {
           setCurrentUser(updated);
           localStorage.setItem('studysnap_user', JSON.stringify(updated));
         }}
+        onAccountDeleted={handleAccountDeleted}
       />
+
+      {reportToast && (
+        <div
+          className="navbar-share-toast"
+          role="status"
+          style={{
+            top: shareToast ? '104px' : '56px',
+            color:
+              reportToast.type === 'error'
+                ? '#ef4444'
+                : reportToast.type === 'info'
+                  ? '#FBBF24'
+                  : '#10b981',
+          }}
+        >
+          {reportToast.type === 'error' || reportToast.type === 'info' ? (
+            <AlertCircle size={16} />
+          ) : (
+            <Check size={16} />
+          )}
+          <span>{reportToast.message}</span>
+        </div>
+      )}
 
       {!isChatWorkspace && (
         <BottomNav

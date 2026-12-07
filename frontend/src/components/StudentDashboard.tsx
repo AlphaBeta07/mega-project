@@ -265,7 +265,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             AI Study Assistant & RAG Chatbot
           </h2>
           <p className="sd-chatbot-desc">
-            Upload your lecture recordings, PDFs, slides, or YouTube links. Chat directly with your sources, generate 2-min Audio Overviews, interactive Mind Maps, Infographics, and solved PYQ exam predictions.
+            Upload your lecture recordings, PDFs, slides, or YouTube links. Chat directly with your sources, generate interactive Mind Maps, Infographics, and solved PYQ exam predictions.
           </p>
         </div>
 

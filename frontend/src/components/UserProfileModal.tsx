@@ -4,7 +4,7 @@ import {
   Building2, BookOpen, Calendar, Edit3, Camera,
   CheckCircle2, AlertCircle, Loader2, Save, Undo2,
   KeyRound, Hash, Clock, Trash2, Upload, Image as ImageIcon,
-  Palette
+  Palette, AlertTriangle
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { ThemePickerModal } from './ThemePickerModal';
@@ -14,7 +14,8 @@ import {
   removeStudentAvatar,
   validateAvatarFile,
   resetPasswordForEmail,
-  fetchStudentProfile
+  fetchStudentProfile,
+  deleteStudentAccount
 } from '../config/supabase';
 import type { StudentProfile } from '../config/supabase';
 import {
@@ -33,6 +34,7 @@ interface UserProfileModalProps {
   onClose: () => void;
   onLogout: () => void;
   onProfileUpdated?: (updated: StudentProfile) => void;
+  onAccountDeleted?: () => void;
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
@@ -40,7 +42,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   user,
   onClose,
   onLogout,
-  onProfileUpdated
+  onProfileUpdated,
+  onAccountDeleted
 }) => {
   // Mode: 'view' | 'edit'
   const [isEditing, setIsEditing] = useState(false);
@@ -48,6 +51,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   // Remove photo confirmation dialog toggle
   const [showRemovePhotoConfirm, setShowRemovePhotoConfirm] = useState(false);
+  // Delete account confirmation dialog state
+  const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
   // Theme picker dialog toggle
   const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
 
@@ -100,6 +108,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       setIsEditing(false);
       setShowLogoutConfirm(false);
       setShowRemovePhotoConfirm(false);
+      setShowDeleteAccountConfirm(false);
+      setDeleteConfirmText('');
+      setDeleteAccountError(null);
+      setDeletingAccount(false);
       setStatusMessage(null);
       clearPendingPreview();
       return;
@@ -175,6 +187,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       if (e.key === 'Escape') {
         if (pendingAvatarPreview) {
           clearPendingPreview();
+        } else if (showDeleteAccountConfirm) {
+          if (!deletingAccount) {
+            setShowDeleteAccountConfirm(false);
+            setDeleteConfirmText('');
+            setDeleteAccountError(null);
+          }
         } else if (showRemovePhotoConfirm) {
           setShowRemovePhotoConfirm(false);
         } else if (showLogoutConfirm) {
@@ -191,7 +209,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isEditing, profile, onClose, pendingAvatarPreview, showRemovePhotoConfirm, showLogoutConfirm]);
+  }, [isOpen, isEditing, profile, onClose, pendingAvatarPreview, showRemovePhotoConfirm, showLogoutConfirm, showDeleteAccountConfirm, deletingAccount]);
 
   // Dynamic available semesters for edit form
   const availableSemesters = getAvailableSemesters(editAcademicYear);
@@ -371,6 +389,35 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       setStatusMessage({ type: 'error', text: err.message || 'Failed to send password reset email.' });
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Handle Permanent Account Deletion
+  const handleConfirmDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE' || deletingAccount) return;
+
+    const targetUserId = profile?.id || user?.id || 'demo-student';
+    const targetAvatarPath = profile?.avatar_path || user?.avatar_path || null;
+
+    setDeletingAccount(true);
+    setDeleteAccountError(null);
+
+    try {
+      await deleteStudentAccount(targetUserId, targetAvatarPath);
+      setShowDeleteAccountConfirm(false);
+      setDeleteConfirmText('');
+      if (onAccountDeleted) {
+        onAccountDeleted();
+      } else {
+        onLogout();
+      }
+      onClose();
+    } catch (err: unknown) {
+      console.error('[StudySnap Account Delete] Error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to delete account. Please try again.';
+      setDeleteAccountError(message);
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -679,6 +726,40 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       title="Send password recovery instructions to email"
                     >
                       <KeyRound size={13} /> Change Password
+                    </button>
+                  </div>
+                </section>
+
+                {/* ── Section 3: Danger Zone ── */}
+                <section className="up-section" aria-labelledby="danger-zone-heading">
+                  <div className="up-section-header">
+                    <div className="up-section-title-wrap">
+                      <AlertTriangle size={15} className="up-section-icon-danger" />
+                      <h3 id="danger-zone-heading" className="up-section-title up-section-title-danger">Danger Zone</h3>
+                    </div>
+                    <span className="up-section-sub">Irreversible account actions</span>
+                  </div>
+
+                  <div className="up-danger-card">
+                    <div className="up-security-info">
+                      <div className="up-danger-title">Delete Account</div>
+                      <div className="up-danger-desc">
+                        Permanently delete your account, academic profile, notebooks, notes, and chat history.
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="up-delete-account-btn"
+                      onClick={() => {
+                        setDeleteConfirmText('');
+                        setDeleteAccountError(null);
+                        setShowDeleteAccountConfirm(true);
+                      }}
+                      disabled={saving || deletingAccount}
+                      title="Permanently delete your StudySnap AI account"
+                    >
+                      <Trash2 size={13} /> Delete Account
                     </button>
                   </div>
                 </section>
@@ -1054,6 +1135,84 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   }}
                 >
                   Log Out
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── DELETE ACCOUNT CONFIRMATION MODAL ── */}
+        {showDeleteAccountConfirm && (
+          <div
+            className="up-submodal-overlay"
+            onClick={() => {
+              if (!deletingAccount) {
+                setShowDeleteAccountConfirm(false);
+                setDeleteConfirmText('');
+                setDeleteAccountError(null);
+              }
+            }}
+          >
+            <div className="up-confirm-dialog" onClick={e => e.stopPropagation()}>
+              <div className="up-confirm-icon up-confirm-danger">
+                <AlertTriangle size={20} />
+              </div>
+              <h3 className="up-confirm-title">Delete Account Permanently?</h3>
+              <p className="up-confirm-desc">
+                This will permanently delete your account (<strong style={{ color: '#F3F4F6' }}>{currentEmail}</strong>), profile photo, notebooks, notes, and chat sessions. This action cannot be undone.
+              </p>
+
+              <div className="up-delete-confirm-field">
+                <label className="up-form-label" htmlFor="delete-account-confirm-input">
+                  Type <strong style={{ color: '#F87171' }}>DELETE</strong> to confirm
+                </label>
+                <input
+                  id="delete-account-confirm-input"
+                  type="text"
+                  className="up-form-input up-delete-confirm-input"
+                  placeholder="DELETE"
+                  value={deleteConfirmText}
+                  onChange={e => setDeleteConfirmText(e.target.value)}
+                  disabled={deletingAccount}
+                  autoFocus
+                />
+              </div>
+
+              {deleteAccountError && (
+                <div className="up-status-alert up-status-error" role="alert" style={{ marginBottom: '14px' }}>
+                  <AlertCircle size={15} />
+                  <span>{deleteAccountError}</span>
+                </div>
+              )}
+
+              <div className="up-confirm-buttons">
+                <button
+                  type="button"
+                  className="up-sub-cancel-btn"
+                  onClick={() => {
+                    setShowDeleteAccountConfirm(false);
+                    setDeleteConfirmText('');
+                    setDeleteAccountError(null);
+                  }}
+                  disabled={deletingAccount}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="up-sub-danger-btn"
+                  onClick={handleConfirmDeleteAccount}
+                  disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE' || deletingAccount}
+                >
+                  {deletingAccount ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" /> Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 size={14} /> Permanently Delete
+                    </>
+                  )}
                 </button>
               </div>
             </div>

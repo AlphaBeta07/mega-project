@@ -120,9 +120,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* ── Hero Banner ────────────────────────────────────────── */}
       <section className="lp-hero">
         <h1 className="lp-hero__title">
-          Turn lecture audio into
+          StudySnap AI
           <br />
-          <span className="lp-hero__title-highlight">exam-ready notes.</span>
+          <span className="lp-hero__title-highlight">Exam-ready notes</span>
         </h1>
 
         <div className="lp-hero__cta-wrapper">
@@ -130,7 +130,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <Plus size={20} strokeWidth={2.5} />
             <span>Create Notebook</span>
           </button>
-          <span className="lp-hero__cta-subtext">Exam-ready Notes.</span>
+          <span className="lp-hero__cta-subtext">Turn lecture audio into. Exam-ready Notes.</span>
         </div>
       </section>
 

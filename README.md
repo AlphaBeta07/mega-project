@@ -1,3 +1,5 @@
+#  StudySnap AI 
+
 <p align="center">
   <img src="https://img.shields.io/badge/StudySnap-AI-blueviolet?style=for-the-badge&logo=openai" alt="StudySnap AI" />
   <img src="https://img.shields.io/badge/Frontend-React%2019%20%7C%20TypeScript%20%7C%20Vite-61DAFB?style=for-the-badge&logo=react" alt="React 19" />
@@ -8,8 +10,6 @@
   <img src="https://img.shields.io/badge/Audio-Edge%20TTS%20%7C%20Whisper-0078D4?style=for-the-badge" alt="Edge TTS" />
   <img src="https://img.shields.io/badge/Tests-31%20Passing%20(100%25)-brightgreen?style=for-the-badge" alt="Tests" />
 </p>
-
-# 🎓 StudySnap AI — Full-Stack Academic Study Assistant & Lecture Intelligence Platform
 
 **StudySnap AI** is a production-grade, privacy-first academic study platform engineered for students, researchers, and educators. It pairs **local, private LLM inference** with **Retrieval-Augmented Generation (RAG)**, transforming multi-format course materials into interactive study experiences without recurring API subscription costs or cloud data leakage.
 
@@ -435,4 +435,3 @@ npm run build
 - **Anish** — Lead Full-Stack, AI Model Architecture & System Engineering
 - **Team StudySnap AI** — Design, UI Components, and Evaluation
 
-*Developed with ❤️ for students and educators worldwide.*

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, TrendingUp, Target, BrainCircuit, Activity, Award } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Target, BrainCircuit, Activity, Award, Download } from 'lucide-react';
 
 interface StudyAnalytics {
   quizzesAttempted: number;
@@ -11,9 +11,15 @@ interface StudyAnalytics {
 
 interface ReportsPageProps {
   onBack: () => void;
+  onDownloadChatPdf?: () => void;
+  chatMessageCount?: number;
 }
 
-export const ReportsPage: React.FC<ReportsPageProps> = ({ onBack }) => {
+export const ReportsPage: React.FC<ReportsPageProps> = ({
+  onBack,
+  onDownloadChatPdf,
+  chatMessageCount = 0,
+}) => {
   const [stats, setStats] = useState<StudyAnalytics>({
     quizzesAttempted: 0,
     totalQuestionsAnswered: 0,
@@ -71,14 +77,38 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onBack }) => {
         Back to Studio
       </button>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '24px', flexWrap: 'wrap' }}>
-        <div style={{ padding: '10px', borderRadius: '12px', backgroundColor: 'rgba(223, 201, 138, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <TrendingUp size={26} style={{ color: '#dfc98a' }} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px', marginBottom: '24px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{ padding: '10px', borderRadius: '12px', backgroundColor: 'rgba(223, 201, 138, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <TrendingUp size={26} style={{ color: '#dfc98a' }} />
+          </div>
+          <div>
+            <h1 style={{ fontSize: 'clamp(20px, 5vw, 28px)', fontWeight: 600, margin: '0 0 4px 0', color: 'var(--text-primary)' }}>Study Analytics</h1>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>Track your learning progress and activity.</p>
+          </div>
         </div>
-        <div>
-          <h1 style={{ fontSize: 'clamp(20px, 5vw, 28px)', fontWeight: 600, margin: '0 0 4px 0', color: 'var(--text-primary)' }}>Study Analytics</h1>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>Track your learning progress and activity.</p>
-        </div>
+
+        {onDownloadChatPdf && (
+          <button
+            onClick={onDownloadChatPdf}
+            style={{
+              background: '#EAB308',
+              border: 'none',
+              color: '#111827',
+              padding: '10px 18px',
+              borderRadius: '9999px',
+              fontSize: '0.875rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <Download size={16} />
+            Download Current Chat PDF ({chatMessageCount})
+          </button>
+        )}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '16px', marginBottom: '24px' }}>

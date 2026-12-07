@@ -37,17 +37,6 @@ export const FEATURES: Record<string, FeatureDefinition> = {
     ],
     description: 'Analyze previous year exam papers to identify trends and high-yield topics',
   },
-  audio: {
-    id: 'audio',
-    visibleTitle: 'Audio Overview',
-    internalPrompt:
-      'Generate an engaging educational audio overview and podcast script between two hosts discussing the key concepts in the selected study materials.',
-    patterns: [
-      /generate an engaging educational audio overview/i,
-      /create a short, engaging podcast script between two hosts/i,
-    ],
-    description: 'AI-generated podcast deep-dive conversation between two hosts',
-  },
   mindmap: {
     id: 'mindmap',
     visibleTitle: 'Mind Map',

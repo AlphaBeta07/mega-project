@@ -3,7 +3,7 @@ import { Home, MessageSquare, LogIn, User } from 'lucide-react';
 import './BottomNav.css';
 
 interface BottomNavProps {
-  activeTab: 'home' | 'chat' | 'infographic' | 'quiz' | 'audio' | 'mindmap' | 'reports' | 'flashcards' | '';
+  activeTab: 'home' | 'chat' | 'infographic' | 'quiz' | 'mindmap' | 'reports' | 'flashcards' | '';
   isLoggedIn: boolean;
   onTabChange: (tab: any) => void;
   onOpenAuth: () => void;

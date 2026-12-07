@@ -34,17 +34,6 @@ FEATURE_DEFINITIONS = {
             r"analyze the provided previous year",
         ]
     },
-    "audio": {
-        "id": "audio",
-        "visible_title": "Audio Overview",
-        "internal_prompt": (
-            "Generate an engaging educational audio overview and podcast script based on the selected study materials."
-        ),
-        "patterns": [
-            r"generate an engaging educational audio overview",
-            r"create a short, engaging podcast script between two hosts",
-        ]
-    },
     "mindmap": {
         "id": "mindmap",
         "visible_title": "Mind Map",

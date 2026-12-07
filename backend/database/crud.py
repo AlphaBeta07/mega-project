@@ -121,6 +121,131 @@ class UserCRUD:
                 logger.warning(f"Supabase profile upsert error: {e}")
         return _local_profiles[user_id]
 
+    @staticmethod
+    async def delete_user_account(user_id: str, access_token: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Delete a user's profile, storage files, notebooks, notes, chats, documents,
+        generated artifacts, and Supabase Auth account (when service role or RPC is available).
+        """
+        if not user_id:
+            raise ValueError("User ID is required to delete account")
+
+        # 1. Clean up local fallback stores
+        prior_local_profile = _local_profiles.pop(user_id, None)
+
+        owned_notebook_ids = [
+            nb_id for nb_id, nb in _local_notebooks.items()
+            if nb.get("owner_id") == user_id or nb.get("user_id") == user_id
+        ]
+        for nb_id in owned_notebook_ids:
+            _local_notebooks.pop(nb_id, None)
+
+        owned_note_ids = [
+            n_id for n_id, n in _local_notes.items()
+            if n.get("owner_id") == user_id or n.get("user_id") == user_id
+        ]
+        for n_id in owned_note_ids:
+            _local_notes.pop(n_id, None)
+
+        owned_session_ids = {
+            s_id for s_id, s in _local_sessions.items()
+            if s.get("owner_id") == user_id or s.get("user_id") == user_id
+        }
+        for s_id in owned_session_ids:
+            _local_sessions.pop(s_id, None)
+
+        _local_messages[:] = [
+            m for m in _local_messages
+            if m.get("owner_id") != user_id
+            and m.get("user_id") != user_id
+            and m.get("session_id") not in owned_session_ids
+        ]
+
+        owned_doc_ids = [
+            d_id for d_id, d in _local_documents.items()
+            if d.get("owner_id") == user_id or d.get("user_id") == user_id
+        ]
+        for d_id in owned_doc_ids:
+            _local_documents.pop(d_id, None)
+
+        _local_artifacts[:] = [
+            a for a in _local_artifacts
+            if a.get("owner_id") != user_id and a.get("user_id") != user_id
+        ]
+
+        # 2. Clean up Supabase Storage, PostgreSQL tables, and Auth user
+        auth_deleted = False
+        service_client = supabase_manager.get_service_client()
+        user_client = get_supabase(access_token)
+        sb_client = service_client or user_client
+
+        if sb_client:
+            # Clean up user avatar & asset objects from storage buckets first
+            for bucket_name in ("avatars", settings.SUPABASE_STORAGE_BUCKET):
+                try:
+                    listed = sb_client.storage.from_(bucket_name).list(user_id)
+                    if isinstance(listed, list) and listed:
+                        paths = [
+                            f"{user_id}/{item['name']}"
+                            for item in listed
+                            if isinstance(item, dict) and item.get("name")
+                        ]
+                        if paths:
+                            sb_client.storage.from_(bucket_name).remove(paths)
+                except Exception as storage_err:
+                    logger.debug(f"Storage cleanup note ({bucket_name}): {storage_err}")
+
+            if prior_local_profile and prior_local_profile.get("avatar_path"):
+                avatar_path = str(prior_local_profile["avatar_path"])
+                if ":" in avatar_path:
+                    bucket, sub_path = avatar_path.split(":", 1)
+                    if sub_path.startswith(f"{user_id}/"):
+                        try:
+                            sb_client.storage.from_(bucket).remove([sub_path])
+                        except Exception as avatar_err:
+                            logger.debug(f"Prior avatar cleanup note: {avatar_err}")
+
+            # Delete user-owned rows in safe dependency order
+            for table_name in (
+                "chat_messages",
+                "chat_sessions",
+                "generated_materials",
+                "notes",
+                "documents",
+                "notebooks",
+            ):
+                try:
+                    sb_client.table(table_name).delete().eq("owner_id", user_id).execute()
+                except Exception as tbl_err:
+                    logger.debug(f"Supabase {table_name} cleanup note: {tbl_err}")
+
+            try:
+                sb_client.table("profiles").delete().eq("id", user_id).execute()
+            except Exception as prof_err:
+                logger.debug(f"Supabase profiles cleanup note: {prof_err}")
+
+            # Delete auth.users record via service-role Admin API if available
+            if service_client:
+                try:
+                    service_client.auth.admin.delete_user(user_id)
+                    auth_deleted = True
+                except Exception as admin_err:
+                    logger.warning(f"Supabase admin delete_user warning: {admin_err}")
+
+            # Otherwise try security-definer RPC using the user's JWT
+            if not auth_deleted and user_client and access_token:
+                try:
+                    user_client.rpc("delete_own_account", {}).execute()
+                    auth_deleted = True
+                except Exception as rpc_err:
+                    logger.debug(f"Supabase delete_own_account RPC note: {rpc_err}")
+
+        return {
+            "deleted": True,
+            "auth_deleted": auth_deleted,
+            "data_cleared": True,
+        }
+
 
 # ==========================================
 # 2. NOTEBOOK CRUD OPERATIONS (Supabase PostgreSQL + RLS)

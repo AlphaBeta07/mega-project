@@ -1362,13 +1362,6 @@ h6 {
   color: var(--card-audionotes-accent, #A855F7);
 }
 
-.card-audio {
-  border-left: 3px solid var(--card-audio-accent, #3B82F6);
-}
-.card-audio .-card-icon {
-  color: var(--card-audio-accent, #3B82F6);
-}
-
 .card-reports {
   border-left: 3px solid var(--card-reports-accent, #EAB308);
 }

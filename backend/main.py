@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi.staticfiles import StaticFiles
 from rag import (
     ingest_document, chat_with_context, get_all_sources, delete_source,
-    generate_podcast_script, generate_tts_audio, generate_infographic_data,
+    generate_infographic_data,
     generate_mind_map_data, generate_quiz_data, generate_flashcards_data
 )
 from comfy_client import generate_image, get_image_bytes, check_comfyui_connection
@@ -72,10 +72,6 @@ class ChatRequest(BaseModel):
     system_instruction: Optional[str] = None
     feature: Optional[str] = None
     history: List[dict] = []
-    selected_source_ids: Optional[List[str]] = None
-    response_language: Optional[str] = "English"
-
-class AudioOverviewRequest(BaseModel):
     selected_source_ids: Optional[List[str]] = None
     response_language: Optional[str] = "English"
 
@@ -447,43 +443,6 @@ async def delete_note(
 # ==========================================
 # 5. AI GENERATED ARTIFACTS ENDPOINTS
 # ==========================================
-@app.post("/api/audio-overview")
-async def create_audio_overview(request: AudioOverviewRequest):
-    """Generate a podcast-style audio overview from selected sources and save artifact in MongoDB."""
-    try:
-        t_total = time.perf_counter()
-        
-        t0 = time.perf_counter()
-        script_json = await generate_podcast_script(request.selected_source_ids, request.response_language)
-        print(f"[Audio] === Script generation phase: {time.perf_counter() - t0:.2f}s ===")
-        
-        t0 = time.perf_counter()
-        audio_filename = await generate_tts_audio(script_json)
-        audio_url = f"http://localhost:8000/uploads/{audio_filename}"
-        print(f"[Audio] === TTS generation phase: {time.perf_counter() - t0:.2f}s ===")
-
-        # Save artifact record in Supabase
-        try:
-            await ArtifactCRUD.save_artifact({
-                "artifact_type": "audio_overview",
-                "title": "Podcast Overview",
-                "content_data": {"audio_url": audio_url, "script": script_json, "filename": audio_filename},
-                "selected_source_ids": request.selected_source_ids or [],
-                "response_language": request.response_language or "English"
-            })
-        except Exception as db_err:
-            print(f"Supabase Artifact Save Warning: {db_err}")
-
-        print(f"[Audio] ========== TOTAL AUDIO OVERVIEW: {time.perf_counter() - t_total:.2f}s ==========")
-        return {
-            "success": True, 
-            "audio_url": audio_url,
-            "relative_url": f"/uploads/{audio_filename}",
-            "filename": audio_filename
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
 @app.post("/api/infographic")
 async def create_infographic(request: InfographicRequest):
     """Generate a structured JSON infographic plan from selected sources and save artifact in Supabase."""
@@ -930,6 +889,27 @@ async def remove_user_avatar(
         "success": True,
         "message": "Avatar removed successfully. Initial fallback restored.",
         "profile": updated_profile
+    }
+
+@app.delete("/api/user/account")
+async def delete_current_user_account(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+    authorization: Optional[str] = Header(None)
+):
+    """
+    Delete the authenticated user's account and associated study data:
+    - Enforces authenticated user ID ownership.
+    - Removes uploaded avatars, notebooks, notes, documents, chats, and profile data.
+    - Removes the Supabase Auth user when service-role or delete_own_account RPC is available.
+    """
+    user_id = current_user["id"]
+    token = authorization.split()[1] if authorization and len(authorization.split()) == 2 else None
+
+    result = await UserCRUD.delete_user_account(user_id, access_token=token)
+    return {
+        "success": True,
+        "message": "Account and associated study data deleted successfully.",
+        "auth_deleted": result.get("auth_deleted", False),
     }
 
 

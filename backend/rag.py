@@ -14,7 +14,6 @@ from datetime import datetime
 from bs4 import BeautifulSoup
 import PIL.Image
 from docx import Document
-from gtts import gTTS
 from pptx import Presentation
 import pandas as pd
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -24,9 +23,7 @@ from openai import AsyncOpenAI
 from pypdf import PdfReader
 import re
 import asyncio
-import edge_tts
 import uuid
-from pydub import AudioSegment
 import urllib.parse
 import aiohttp
 
@@ -707,163 +704,6 @@ async def chat_with_context(query: str, history: list = None, selected_source_id
                 f"*Tip: In LM Studio, ensure prompt format or template matches the loaded model (`educationalassistant`).*"
             )
             return answer, sources_used
-
-async def generate_podcast_script(selected_source_ids: list = None, response_language: str = "English"):
-    t_pipeline = time.perf_counter()
-    
-    where_clause = None
-    if selected_source_ids and len(selected_source_ids) > 0:
-        if len(selected_source_ids) == 1:
-            where_clause = {"file_id": selected_source_ids[0]}
-        else:
-            where_clause = {"file_id": {"$in": selected_source_ids}}
-            
-    # Get chunks — limit to 8 to reduce context size for faster LLM response
-    t0 = time.perf_counter()
-    if where_clause:
-        results = collection.get(where=where_clause, limit=8)
-    else:
-        results = collection.get(limit=8)
-        
-    documents = results.get("documents", [])
-    metadatas = results.get("metadatas", [])
-    print(f"[Audio] ChromaDB fetch ({len(documents)} chunks): {time.perf_counter() - t0:.2f}s")
-    
-    context = ""
-    for doc, meta in zip(documents, metadatas):
-        context += f"--- Source: {meta['source']} ---\n{doc}\n\n"
-        
-    lang_def = get_language_definition(response_language)
-
-    system_prompt = (
-        "You are an expert podcast producer. Create a short, engaging podcast script between two hosts, "
-        "Host A and Host B, discussing the provided documents. "
-        f"IMPORTANT: The hosts MUST speak and banter in {response_language}{lang_def}. Write the actual dialogue in this language.\n"
-        "Host A should introduce the topic, and they should have a natural back-and-forth banter. "
-        "CRITICAL CONSTRAINT: Keep the script to exactly 6-8 dialogue turns total. Each turn should be 1-2 concise sentences (max 30 words per turn). "
-        "Be punchy and informative, not verbose. "
-        "Return the output STRICTLY as a JSON array of objects, with each object having 'speaker' ('Host A' or 'Host B') "
-        "and 'text' (the spoken dialogue). Do not include any other text outside the JSON array.\n\n"
-        "Context:\n" + context
-    )
-    
-    messages = [{"role": "system", "content": system_prompt}]
-    
-    t0 = time.perf_counter()
-    raw_response = await call_lm_studio_chat(messages, temperature=0.7, max_tokens=1024)
-    print(f"[Audio] LM Studio script generation: {time.perf_counter() - t0:.2f}s")
-    
-    try:
-        # Extract JSON if wrapped in markdown code blocks
-        json_match = re.search(r'\[.*\]', raw_response, re.DOTALL)
-        if json_match:
-            script_json = json.loads(json_match.group(0))
-        else:
-            script_json = json.loads(raw_response)
-        print(f"[Audio] Total script generation: {time.perf_counter() - t_pipeline:.2f}s")
-        return script_json
-    except Exception as e:
-        print(f"Error parsing script JSON: {e}")
-        print(f"Raw Response: {raw_response}")
-        return [{"speaker": "Host A", "text": "Welcome to our Audio Overview! We had a small issue generating the script."}, 
-                {"speaker": "Host B", "text": "Yes, unfortunately we couldn't process the documents correctly."}]
-
-def _run_gtts(text, output_file):
-    tts = gTTS(text=text, lang='en')
-    tts.save(output_file)
-
-async def _synthesize_segment(index: int, text: str, voice: str):
-    """Synthesize a single TTS segment. Returns (index, filepath)."""
-    t_start = time.perf_counter()
-    
-    # Check cache
-    cache_dir = "uploads/cache"
-    os.makedirs(cache_dir, exist_ok=True)
-    hash_input = f"{text}_{voice}"
-    segment_hash = hashlib.md5(hash_input.encode('utf-8')).hexdigest()
-    cached_file = os.path.join(cache_dir, f"tts_{segment_hash}.mp3")
-    
-    if os.path.exists(cached_file):
-        print(f"[Audio] TTS Segment {index} (CACHED): {time.perf_counter() - t_start:.2f}s")
-        # We must return a copy to the main logic so it can be merged and cleaned up properly
-        output_file = f"uploads/temp_{uuid.uuid4()}_{index}.mp3"
-        import shutil
-        shutil.copyfile(cached_file, output_file)
-        return index, output_file
-
-    output_file = f"uploads/temp_{uuid.uuid4()}_{index}.mp3"
-    try:
-        communicate = edge_tts.Communicate(text, voice)
-        await communicate.save(output_file)
-        print(f"[Audio] TTS Segment {index} (edge-tts): {time.perf_counter() - t_start:.2f}s")
-    except Exception as e:
-        print(f"edge-tts failed for segment {index}: {e}. Falling back to gTTS.")
-        t0 = time.perf_counter()
-        await asyncio.to_thread(_run_gtts, text, output_file)
-        print(f"[Audio] TTS Segment {index} (gTTS fallback): {time.perf_counter() - t0:.2f}s")
-        
-    # Save to cache for future
-    if os.path.exists(output_file):
-        import shutil
-        shutil.copyfile(output_file, cached_file)
-        
-    return index, output_file
-
-
-async def generate_tts_audio(script_json):
-    t_tts_start = time.perf_counter()
-    # Define voices
-    voices = {
-        "Host A": "en-US-ChristopherNeural",
-        "Host B": "en-US-AriaNeural"
-    }
-
-    # Launch ALL TTS tasks in parallel
-    tasks = []
-    for i, line in enumerate(script_json):
-        speaker = line.get("speaker", "Host A")
-        text = line.get("text", "")
-        voice = voices.get(speaker, voices["Host A"])
-        tasks.append(_synthesize_segment(i, text, voice))
-
-    t0 = time.perf_counter()
-    results = await asyncio.gather(*tasks, return_exceptions=True)
-    print(f"[Audio] TTS parallel synthesis ({len(tasks)} segments): {time.perf_counter() - t0:.2f}s")
-
-    # Sort by original index to preserve dialogue order
-    ordered_files = [None] * len(script_json)
-    for result in results:
-        if isinstance(result, Exception):
-            print(f"TTS segment failed: {result}")
-            continue
-        idx, filepath = result
-        ordered_files[idx] = filepath
-
-    # Merge audio files using pydub
-    t0 = time.perf_counter()
-    combined = AudioSegment.empty()
-    pause = AudioSegment.silent(duration=300)
-    for file in ordered_files:
-        if file is None:
-            continue
-        try:
-            segment = AudioSegment.from_mp3(file)
-            combined += segment + pause
-        except Exception as e:
-            print(f"Error merging {file}: {e}")
-
-    final_output_name = f"podcast_{uuid.uuid4()}.mp3"
-    final_output = f"uploads/{final_output_name}"
-    combined.export(final_output, format="mp3")
-    print(f"[Audio] Audio merge + export: {time.perf_counter() - t0:.2f}s")
-
-    # Cleanup temp files
-    for file in ordered_files:
-        if file and os.path.exists(file):
-            os.remove(file)
-
-    print(f"[Audio] Total TTS pipeline: {time.perf_counter() - t_tts_start:.2f}s")
-    return final_output_name
 
 async def generate_infographic_data(selected_source_ids: list, style: str, detail_level: str, custom_prompt: str, response_language: str = "English"):
     where_clause = None

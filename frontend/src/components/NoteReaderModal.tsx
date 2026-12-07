@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, User, Calendar, BookOpen, Clock, Heart, Headphones, CheckCircle2 } from 'lucide-react';
+import { X, User, Calendar, BookOpen, Clock, Heart, Sparkles, CheckCircle2 } from 'lucide-react';
 import type { PublicNote } from '../data/mockNotes';
 import './NoteReaderModal.css';
 
@@ -52,7 +52,7 @@ export const NoteReaderModal: React.FC<NoteReaderModalProps> = ({
             </div>
           </div>
 
-          {/* Audio Overview Banner */}
+          {/* Study Studio Banner */}
           <div
             style={{
               background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.08) 100%)',
@@ -66,10 +66,10 @@ export const NoteReaderModal: React.FC<NoteReaderModalProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Headphones size={24} color="#F59E0B" />
+              <Sparkles size={24} color="#F59E0B" />
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#FFFFFF' }}>AI Lecture Audio Overview Available</div>
-                <div style={{ fontSize: '0.8rem', color: '#9CA3AF' }}>Listen to 2-min audio synthesis generated from lecture recording</div>
+                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#FFFFFF' }}>AI Study Studio Available</div>
+                <div style={{ fontSize: '0.8rem', color: '#9CA3AF' }}>Chat with sources, build Mind Maps, Flashcards, Quizzes, and export PDF reports</div>
               </div>
             </div>
             {onOpenStudio && (

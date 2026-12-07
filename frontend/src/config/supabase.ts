@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { User, Session } from '@supabase/supabase-js';
-import { setAuthToken } from './api';
+import { setAuthToken, aiFetch } from './api';
 
 // Cleanly resolve Supabase URL and Anon Key (prioritize standard JWT anon key)
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
@@ -753,4 +753,105 @@ export const deleteNotebookFromSupabase = async (id: string, ownerId: string): P
     throw error;
   }
   return true;
+};
+
+/**
+ * Permanently delete the student's account, storage files, study records, and local session.
+ */
+export const deleteStudentAccount = async (
+  userId: string,
+  avatarPath?: string | null
+): Promise<{ success: boolean; authDeleted: boolean }> => {
+  let authDeleted = false;
+
+  // 1. Delete user's storage objects first (RLS requires user ownership before deleting auth user)
+  if (supabase && userId && userId !== 'demo-student') {
+    if (avatarPath) {
+      try {
+        let bucket = 'avatars';
+        let path = avatarPath;
+        if (avatarPath.includes(':')) {
+          const parts = avatarPath.split(':');
+          bucket = parts[0];
+          path = parts.slice(1).join(':');
+        }
+        await supabase.storage.from(bucket).remove([path]);
+      } catch (err) {
+        console.warn('[StudySnap Supabase] Avatar cleanup notice during account deletion:', err);
+      }
+    }
+
+    for (const bucket of ['avatars', 'studysnap-assets']) {
+      try {
+        const { data: items } = await supabase.storage.from(bucket).list(userId);
+        if (Array.isArray(items) && items.length > 0) {
+          const paths = items.map((item) => `${userId}/${item.name}`);
+          await supabase.storage.from(bucket).remove(paths);
+        }
+      } catch (err) {
+        console.warn(`[StudySnap Supabase] Bucket ${bucket} cleanup notice:`, err);
+      }
+    }
+  }
+
+  // 2. Call backend endpoint to purge DB/local stores and Supabase Auth user (if service key / RPC available)
+  try {
+    const res = await aiFetch('/api/user/account', { method: 'DELETE' });
+    if (res.ok) {
+      const data = await res.json();
+      authDeleted = Boolean(data?.auth_deleted);
+    }
+  } catch (err) {
+    console.warn('[StudySnap] Backend account deletion notice:', err);
+  }
+
+  // 3. Direct Supabase fallback for user tables & delete_own_account RPC
+  if (supabase && userId && userId !== 'demo-student') {
+    for (const table of [
+      'chat_messages',
+      'chat_sessions',
+      'generated_materials',
+      'notes',
+      'documents',
+      'notebooks',
+    ]) {
+      try {
+        await supabase.from(table).delete().eq('owner_id', userId);
+      } catch (err) {
+        console.warn(`[StudySnap Supabase] Cleanup notice on ${table}:`, err);
+      }
+    }
+
+    try {
+      await supabase.from('profiles').delete().eq('id', userId);
+    } catch (err) {
+      console.warn('[StudySnap Supabase] Profile row cleanup notice:', err);
+    }
+
+    if (!authDeleted) {
+      try {
+        const { error: rpcError } = await supabase.rpc('delete_own_account');
+        if (!rpcError) {
+          authDeleted = true;
+        }
+      } catch (err) {
+        console.warn('[StudySnap Supabase] delete_own_account RPC notice:', err);
+      }
+    }
+  }
+
+  // 4. Sign out and clear client session state
+  await signOutUser();
+  try {
+    localStorage.removeItem('studysnap_auth_token');
+    localStorage.removeItem('studysnap_user');
+    localStorage.removeItem('studysnap_supabase_auth');
+    localStorage.removeItem('studysnap_theme');
+    localStorage.removeItem('studysnap_theme_pending_sync');
+    localStorage.removeItem('study_analytics');
+  } catch {
+    // ignore storage errors
+  }
+
+  return { success: true, authDeleted };
 };

@@ -229,3 +229,59 @@ def test_avatar_replacement_and_removal():
     assert prof["avatar_path"] is None
     assert prof["avatar_url"] is None
 
+
+def test_delete_student_account_cleans_user_data_and_isolates_others():
+    """Verify DELETE /api/user/account removes the user's profile, notebooks, and notes without affecting others."""
+    target_id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    other_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    target_headers = {"Authorization": f"Bearer {create_student_jwt(target_id, 'delete_me@college.edu.in', name='Delete Me')}"}
+    other_headers = {"Authorization": f"Bearer {create_student_jwt(other_id, 'keep_me@college.edu.in', name='Keep Me')}"}
+
+    # Seed profile, notebook, and note for target user
+    prof_res = client.put("/api/user/profile", json={"full_name": "Temporary Student"}, headers=target_headers)
+    assert prof_res.status_code == 200
+
+    nb_res = client.post("/api/notebooks", json={"title": "Temp Notebook", "code": "CS999"}, headers=target_headers)
+    assert nb_res.status_code == 200
+    target_nb_id = nb_res.json()["notebook"]["id"]
+
+    note_res = client.post("/api/notes", json={
+        "subject": "Temp Subject",
+        "chapter": "Ch 1",
+        "formatted_content": "Temp Note Content"
+    }, headers=target_headers)
+    assert note_res.status_code == 200
+
+    # Seed notebook for another user to verify strict isolation
+    other_nb_res = client.post("/api/notebooks", json={"title": "Protected Notebook", "code": "CS101"}, headers=other_headers)
+    assert other_nb_res.status_code == 200
+    other_nb_id = other_nb_res.json()["notebook"]["id"]
+
+    # Delete target account
+    del_res = client.delete("/api/user/account", headers=target_headers)
+    assert del_res.status_code == 200
+    del_data = del_res.json()
+    assert del_data["success"] is True
+
+    # Target user's notebook should no longer exist in local/DB store
+    get_nb_res = client.get(f"/api/notebooks/{target_nb_id}", headers=target_headers)
+    assert get_nb_res.status_code == 404
+
+    # Other user's notebook must remain intact
+    other_get_res = client.get(f"/api/notebooks/{other_nb_id}", headers=other_headers)
+    assert other_get_res.status_code == 200
+
+    # Clean up other user's notebook
+    client.delete(f"/api/notebooks/{other_nb_id}", headers=other_headers)
+
+
+def test_delete_student_account_rejects_invalid_token():
+    """Verify DELETE /api/user/account rejects malformed or expired auth tokens with 401."""
+    res_malformed = client.delete("/api/user/account", headers={"Authorization": "MalformedToken"})
+    assert res_malformed.status_code == 401
+
+    expired_token = create_student_jwt("user-exp-del", "exp@college.edu", expires_in=-120)
+    res_expired = client.delete("/api/user/account", headers={"Authorization": f"Bearer {expired_token}"})
+    assert res_expired.status_code == 401
+
+
